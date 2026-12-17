@@ -128,6 +128,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
     },
     shortcuts: {
       toggleMode: str(shortcuts.toggleMode, d.shortcuts.toggleMode),
+      toggleOverlay: str(shortcuts.toggleOverlay, d.shortcuts.toggleOverlay),
       markLap: str(shortcuts.markLap, d.shortcuts.markLap),
       openSettings: str(shortcuts.openSettings, d.shortcuts.openSettings)
     },

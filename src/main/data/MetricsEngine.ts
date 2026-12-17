@@ -17,6 +17,8 @@ interface LapAccumulator {
   startTs: number
   powerSum: number
   powerDur: number
+  npSum4: number
+  npDur: number
   hrSum: number
   hrDur: number
   cadSum: number
@@ -27,6 +29,8 @@ const newAcc = (startTs: number): LapAccumulator => ({
   startTs,
   powerSum: 0,
   powerDur: 0,
+  npSum4: 0,
+  npDur: 0,
   hrSum: 0,
   hrDur: 0,
   cadSum: 0,
@@ -221,12 +225,17 @@ export class MetricsEngine {
           if (p60m != null && (this.bestPower60m === null || p60m > this.bestPower60m)) this.bestPower60m = p60m
         }
 
-        // Coggan 標準定義: 30秒以上経過後から30秒移動平均パワーの4乗を積算する（ライド全体）
+        // Coggan 標準定義: 30秒以上経過後から30秒移動平均パワーの4乗を積算する（ライド全体およびラップ別）
         if (this.powerElapsedMs >= POWER_30S_MS) {
           const p30s = this.powerWindowAverage(POWER_30S_MS)
           if (p30s != null) {
-            this.npSum4 += Math.pow(p30s, 4) * dtPower
+            const p4 = Math.pow(p30s, 4) * dtPower
+            this.npSum4 += p4
             this.npDur += dtPower
+            if (this.lap && this.lap.powerDur >= POWER_30S_MS) {
+              this.lap.npSum4 += p4
+              this.lap.npDur += dtPower
+            }
           }
         }
       }
@@ -327,7 +336,7 @@ export class MetricsEngine {
       rideElapsedMs,
       currentLap: this.lap
         ? toLapState(this.lap, this.lapIndex, Math.max(endTs, this.lap.startTs))
-        : { index: this.lapIndex, elapsedMs: 0, avgPower: null, avgHeartRate: null, avgCadence: null },
+        : { index: this.lapIndex, elapsedMs: 0, avgPower: null, normalizedPower: null, avgHeartRate: null, avgCadence: null },
       previousLap: this.prevLap,
       world: stale ? null : (last?.world ?? null),
       workout: stale ? null : (last?.workout ?? null),
@@ -381,6 +390,7 @@ function toLapState(acc: LapAccumulator, index: number, endTs: number): LapState
     index,
     elapsedMs: Math.max(0, endTs - acc.startTs),
     avgPower: acc.powerDur > 0 ? acc.powerSum / acc.powerDur : null,
+    normalizedPower: acc.npDur > 0 ? Math.pow(acc.npSum4 / acc.npDur, 0.25) : null,
     avgHeartRate: acc.hrDur > 0 ? acc.hrSum / acc.hrDur : null,
     avgCadence: acc.cadDur > 0 ? acc.cadSum / acc.cadDur : null
   }

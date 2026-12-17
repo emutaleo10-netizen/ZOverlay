@@ -1,7 +1,7 @@
 {
   "name": "zoverlay",
   "productName": "ZOverlay",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Customizable HUD overlay for Zwift (Windows)",
   "private": true,
   "main": "./out/main/index.js",

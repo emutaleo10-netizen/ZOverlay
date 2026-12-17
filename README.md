@@ -1,4 +1,4 @@
-# ZOverlay (v0.1.4)
+# ZOverlay (v0.1.5)
 
 English | [日本語](README.ja.md)
 
@@ -14,22 +14,22 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 - Built-in Language Switcher (English / Japanese)
   - Switch between English and Japanese instantly from the top-right toggle in Settings (updates Settings, Edit Mode, system tray, and launch dialogs without restarting).
 - Custom Workout Timeline & Power/HR Graph
-  - Automatically detects active custom workouts (`.zwo`) from Zwift's `Log.txt` and overlays zone-colored target blocks, FTP line, live progress bar, and real-time Power & Heart Rate curves
+  - Automatically detects active custom workouts (`.zwo`) from Zwift's `Log.txt` and overlays zone-colored target blocks, FTP line, and real-time Power & Heart Rate curves
+  - Includes Power (W) left axis, Heart Rate (bpm) right axis, and elapsed time bottom axis with adjustable font scale
   - Automatically appears only while a custom workout is running and hides when the workout completes or is abandoned
   - Tip: To visualize an official Zwift workout, duplicate it once inside Zwift as a custom workout so it is saved as a local `.zwo` file
-- Ride Best Effort Power, Normalized Power, TSS & Compact Ride Stats
-  - Live ride Best Effort power for 5s, 1m, 5m, 20m, and 60m intervals plus full-ride Normalized Power (NP), TSS, Avg Power, and Average W/kg
-  - Pick any combination of 21 metrics to display in a single compact summary widget, and freely customize displayed labels per widget or per item
+- Ride Best Effort Power, Normalized Power, TSS, Manual Laps & Compact Ride Stats
+  - Live ride Best Effort power for 5s, 1m, 5m, 20m, and 60m intervals plus full-ride Normalized Power (NP), TSS, Avg Power, Average W/kg, and per-lap stats (Lap Time, Lap Avg, Lap NP, Lap HR, Lap Cadence, Prev Lap)
+  - Pick any combination of 25 metrics to display in a single compact summary widget, and freely customize displayed labels per widget or per item
+  - Trigger manual laps anytime via global shortcut (`Ctrl+Alt+L`) or the `+ LAP` button on the Lap widget
 - W'bal Tachometer (Enabled by default)
   - Real-time anaerobic work capacity (W'bal) gauge using the Skiba differential model (Green > 50%, Yellow 20–50%, Red <= 20%)
 - Group Gaps — Mind the Gap (Enabled by default)
   - Vertical timeline showing time gaps, pack size, average power, and speed of riders/groups ahead and behind you
 - Interactive Map & Full-Course Elevation Profile (Enabled by default)
   - High-resolution maps for all 13 Zwift worlds and full-course elevation profiles for 386 routes
-  - Shows route name with remaining distance to finish, road-sign style grade pictogram, mountain elevation icon, and an optional full-course elevation profile (toggleable on/off, with hover tooltips for elevation and distance)
-  - Automatic off-route detection triggers only after manual U-turns or branch turns (plus a manual route reload button), preventing false switches during lead-ins
-  - Configurable ride trail display (Full Ride / Last 5 Minutes / Last 3 Minutes / Hidden)
-  - Pan by dragging, scroll/button zoom, follow-rider toggle, and heading-up rotation
+  - Switch between North-Up (2D), 3D Chase perspective view, and Heading-Up (2D), plus pan by dragging, scroll/button zoom, and follow-rider toggle
+  - Shows route name with remaining distance to finish, road-sign style grade pictogram, mountain elevation icon, and an optional Garmin ClimbPro-style grade-colored full-course elevation profile (toggleable on/off, with hover tooltips for elevation, distance, and grade)
 - Optional Basic Metric Widgets (Disabled by default)
   - Instant Power, 3s Avg Power, W/kg, Heart Rate, Cadence, Power Zone Bar, and Lap/Interval widgets can be enabled anytime in Settings
 - Flexible Layout, Custom Fonts & Multi-Display Support
@@ -56,7 +56,7 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 
 ### Option 1: Windows Installer (Recommended)
 
-1. Download `ZOverlay-Setup-0.1.4.exe` from the Releases page.
+1. Download `ZOverlay-Setup-0.1.5.exe` from the Releases page.
 2. Run the installer and follow the setup wizard.
 3. Launch ZOverlay from the Start Menu or Desktop shortcut.
 
@@ -109,6 +109,7 @@ In the Athlete section, enter your FTP (W), Weight (kg), and W' anaerobic capaci
 | Action | Shortcut |
 | :--- | :--- |
 | Toggle Lock / Edit Mode | `Ctrl + Alt + E` |
+| Show / Hide Overlay | `Ctrl + Alt + H` |
 | Mark Lap | `Ctrl + Alt + L` |
 | Open Settings | `Ctrl + Alt + S` |
 

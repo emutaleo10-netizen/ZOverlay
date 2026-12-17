@@ -32,6 +32,19 @@ function zwiftGradeTextColor(gradePct: number): string {
   return '#ffffff'
 }
 
+/** Garmin ClimbPro 風の断面プロファイル傾斜カラー */
+function climbProGradeColor(gradePct: number): string {
+  if (gradePct >= 12) return '#b91c1c' // 超激坂: ダークレッド
+  if (gradePct >= 9) return '#ef4444' // 激坂: レッド
+  if (gradePct >= 6) return '#f97316' // 急勾配: オレンジ
+  if (gradePct >= 3.5) return '#eab308' // 中勾配: イエロー
+  if (gradePct >= 1.5) return '#22c55e' // 緩登り: グリーン
+  if (gradePct <= -2) return '#3b82f6' // 下り: ブルー
+  return '#64748b' // 平坦: スレート
+}
+
+type MapCameraMode = 'north' | 'chase3d' | 'heading2d'
+
 /**
  * 座標列を滑らかな Catmull-Rom 3次ベジェ SVG パス (M ... C ...) に変換する。
  * これにより走行軌跡がカクカクせず道路曲線に沿って滑らかに描画される。
@@ -70,7 +83,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   const isEditMode = mode === 'edit'
   const tMap = getStrings(settings.overlay.language).map
   const [followSelf, setFollowSelf] = useState(true)
-  const [rotateHeading, setRotateHeading] = useState(false)
+  const [cameraMode, setCameraMode] = useState<MapCameraMode>('north')
+  const rotateHeading = cameraMode !== 'north'
   const [zoomLevel, setZoomLevel] = useState(1)
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
@@ -409,6 +423,33 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
     const line = `M ${ptsStr.join(' L ')}`
     const area = `${line} L ${w},${h} L 0,${h} Z`
 
+    // 各区間の勾配 (%) を算出して 3点移動平均で滑らかにし、Garmin ClimbPro 風の傾斜カラー台形を生成
+    const totalDistM =
+      hasLiveWorldCoords && activeRoute && activeRoute.distanceM > 50
+        ? activeRoute.distanceM
+        : isMockSource
+          ? 12000
+          : Math.max(200, (srcPoints.length - 1) * 20)
+    const segDistM = totalDistM / Math.max(1, srcPoints.length - 1)
+    const rawGrades: number[] = []
+    for (let i = 0; i < srcPoints.length - 1; i++) {
+      const dAlt = srcPoints[i + 1] - srcPoints[i]
+      rawGrades.push(Math.max(-25, Math.min(25, (dAlt / Math.max(1, segDistM)) * 100)))
+    }
+    const segments = rawGrades.map((g, i) => {
+      const gPrev = i > 0 ? rawGrades[i - 1] : g
+      const gNext = i < rawGrades.length - 1 ? rawGrades[i + 1] : g
+      const smoothGrade = gPrev * 0.25 + g * 0.5 + gNext * 0.25
+      const c0 = coords[i]
+      const c1 = coords[i + 1]
+      return {
+        key: i,
+        pts: `${c0.x.toFixed(1)},${h} ${c0.x.toFixed(1)},${c0.y.toFixed(1)} ${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c1.x.toFixed(1)},${h}`,
+        color: climbProGradeColor(smoothGrade),
+        gradePct: smoothGrade
+      }
+    })
+
     // 断面プロファイル上の現在地 (curX, curY) を線形補間で算出
     const clampedP = Math.max(0, Math.min(1, courseProgress))
     const exactIdx = clampedP * (coords.length - 1)
@@ -438,10 +479,10 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       }
     }
 
-    return { line, area, w, h, curX, curY, nearbyDots, srcPoints, coords }
+    return { line, area, segments, w, h, curX, curY, nearbyDots, srcPoints, coords }
   }, [activeRoute, courseProgress, hasLiveWorldCoords, isMockSource, world?.groups?.nodes, world?.trail])
 
-  // 断面プロファイルにマウスホバーした地点の標高・距離・座標を算出
+  // 断面プロファイルにマウスホバーした地点の標高・距離・勾配・座標を算出
   const hoveredProfileInfo = useMemo(() => {
     if (hoverRatio === null || elevationProfile.srcPoints.length < 2) return null
     const r = Math.max(0, Math.min(1, hoverRatio))
@@ -453,16 +494,26 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
     const y = elevationProfile.coords[i0].y * (1 - frac) + elevationProfile.coords[i1].y * frac
     const distKm =
       activeRoute && activeRoute.distanceM > 0 ? ((r * activeRoute.distanceM) / 1000).toFixed(1) : null
+    const segIdx = Math.min(elevationProfile.segments.length - 1, Math.max(0, i0))
+    const segGrade = elevationProfile.segments[segIdx]?.gradePct ?? 0
     return {
       xPct: r * 100,
       yPct: (y / elevationProfile.h) * 100,
       altM,
-      distKm
+      distKm,
+      gradePct: segGrade
     }
   }, [activeRoute, elevationProfile, hoverRatio])
 
+  const isChase3D = cameraMode === 'chase3d' && followSelf && panOffset.x === 0 && panOffset.y === 0
+
   // カメラのビューボックスと描画スケール単位
   const { viewBox, span, unit, cameraCenterX, cameraCenterY } = useMemo(() => {
+    // 3D 斜め後ろ見下ろし視点時は、進行方向前方にカメラ中心を少し寄せて前方の見通しを広くする
+    const headRad = ((headingDeg - 90) * Math.PI) / 180
+    const fwdX = Math.cos(headRad)
+    const fwdY = Math.sin(headRad)
+
     if (useOfficialWorldMap) {
       if (!followSelf && panOffset.x === 0 && panOffset.y === 0) {
         const fullSpan = Math.max(worldBounds.width, worldBounds.height) * 0.72
@@ -476,13 +527,15 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
           cameraCenterY: cy
         }
       }
-      const curSpan = Math.round(120000 / zoomLevel)
-      const cx = selfX + panOffset.x
-      const cy = selfY + panOffset.y
+      const baseSpan = Math.round(120000 / zoomLevel)
+      const curSpan = isChase3D ? Math.round(baseSpan * 3.0) : baseSpan
+      const lead = isChase3D ? curSpan * 0.06 : 0
+      const cx = selfX + panOffset.x + fwdX * lead
+      const cy = selfY + panOffset.y + fwdY * lead
       return {
         viewBox: `${(cx - curSpan / 2).toFixed(0)} ${(cy - curSpan / 2).toFixed(0)} ${curSpan} ${curSpan}`,
         span: curSpan,
-        unit: curSpan / 360,
+        unit: baseSpan / 360,
         cameraCenterX: cx,
         cameraCenterY: cy
       }
@@ -507,7 +560,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       cameraCenterX: cx,
       cameraCenterY: cy
     }
-  }, [followSelf, panOffset.x, panOffset.y, selfX, selfY, useOfficialWorldMap, worldBounds, zoomLevel])
+  }, [followSelf, headingDeg, isChase3D, panOffset.x, panOffset.y, selfX, selfY, useOfficialWorldMap, worldBounds, zoomLevel])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>): void => {
     if (isEditMode || e.button !== 0) return
@@ -606,18 +659,39 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         setZoomLevel((z) => Math.max(0.12, Math.min(6, z * (e.deltaY < 0 ? 1.25 : 0.8))))
       }}
     >
-      {/* メインマップ SVG（ドラッグでパン移動可能） */}
-      <svg
-        viewBox={viewBox}
-        preserveAspectRatio="xMidYMid slice"
-        className={`h-full w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-        style={{ background: '#0e74e8', touchAction: 'none' }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        onClick={() => setSelectedEntityId(null)}
-      >
+      {/* メインマップ SVG（ドラッグでパン移動可能・一人称3D鳥瞰パースペクティブ対応） */}
+      {/* 3D モード時は 320%×320% のオーバーサイズキャンバスを奥へ倒すことで、ズームアウト時でも上端・左右端が途切れないようにする */}
+      <div className="relative h-full w-full overflow-hidden" style={{ background: '#0e74e8' }}>
+        <div
+          className="transition-transform duration-300 ease-out"
+          style={
+            isChase3D
+              ? {
+                  position: 'absolute',
+                  width: '320%',
+                  height: '320%',
+                  left: '-110%',
+                  top: '-110%',
+                  transform: 'perspective(500px) rotateX(48deg)',
+                  transformOrigin: '50% 50%'
+                }
+              : {
+                  width: '100%',
+                  height: '100%'
+                }
+          }
+        >
+          <svg
+            viewBox={viewBox}
+            preserveAspectRatio="xMidYMid slice"
+            className={`h-full w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+            style={{ background: '#0e74e8', touchAction: 'none' }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            onClick={() => setSelectedEntityId(null)}
+          >
         <g
           transform={
             rotateHeading
@@ -833,7 +907,17 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
             />
           </g>
         </g>
-      </svg>
+          </svg>
+        </div>
+
+        {/* 3D 鳥瞰視点時の地平線フォグ演出（奥行き感を強調） */}
+        {isChase3D && (
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-14"
+            style={{ background: 'linear-gradient(to bottom, rgba(14, 116, 232, 0.72), rgba(14, 116, 232, 0))' }}
+          />
+        )}
+      </div>
 
       {/* 左上 コース名バッジ + ゴールまでの残り距離 + 手動コース再読込ボタン */}
       {(world?.worldName || useOfficialWorldMap) && (
@@ -866,25 +950,31 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         </div>
       )}
 
-      {/* 左上コントロールボタン（コンパス・自車追従リセット・ズーム） */}
+      {/* 左上コントロールボタン（視点切替: ノースアップ / 3D鳥瞰 / 2Dヘディングアップ・自車追従・ズーム） */}
       <div className="no-widget-drag absolute top-2.5 left-2.5 flex flex-col gap-1.5">
         <button
           type="button"
           title={tMap.toggleHeading}
           onClick={(e) => {
             e.stopPropagation()
-            setRotateHeading((v) => !v)
+            setCameraMode((m) => (m === 'north' ? 'chase3d' : m === 'chase3d' ? 'heading2d' : 'north'))
           }}
-          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border shadow-md transition-colors ${
-            rotateHeading
-              ? 'border-sky-300 bg-[#0b5cab] text-white'
-              : 'border-white/30 bg-[#0b5cab]/85 text-white/85 hover:bg-[#0b5cab]'
+          className={`relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border shadow-md transition-colors ${
+            cameraMode === 'chase3d'
+              ? 'border-orange-300 bg-orange-600 text-white'
+              : cameraMode === 'heading2d'
+                ? 'border-sky-300 bg-[#0b5cab] text-white'
+                : 'border-white/30 bg-[#0b5cab]/85 text-white/85 hover:bg-[#0b5cab]'
           }`}
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="9" />
-            <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="currentColor" stroke="none" />
-          </svg>
+          {cameraMode === 'chase3d' ? (
+            <span className="text-[11px] font-black tracking-tight">3D</span>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="currentColor" stroke="none" />
+            </svg>
+          )}
         </button>
 
         <button
@@ -986,14 +1076,17 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
             </clipPath>
           </defs>
 
-          {/* コース全体の標高塗りつぶし（未走行部分） */}
-          <path d={elevationProfile.area} fill="rgba(18, 23, 34, 0.76)" />
+          {/* Garmin ClimbPro 風 傾斜カラー塗りつぶし（各区間の勾配に応じて色分け） */}
+          <path d={elevationProfile.area} fill="rgba(15, 23, 42, 0.72)" />
+          {elevationProfile.segments.map((seg) => (
+            <polygon key={seg.key} points={seg.pts} fill={seg.color} fillOpacity="0.82" />
+          ))}
 
-          {/* コース全体の標高塗りつぶし（現在地までの走行済み部分をハイライト） */}
+          {/* 現在地までの走行済み区間をやや暗くして、これから先の勾配カラーを際立たせる */}
           {(hasLiveWorldCoords || isMockSource) && (
             <path
               d={elevationProfile.area}
-              fill="rgba(249, 115, 22, 0.35)"
+              fill="rgba(10, 15, 28, 0.48)"
               clipPath="url(#elev-completed-clip)"
             />
           )}
@@ -1009,7 +1102,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
                   y={0}
                   width={14}
                   height={elevationProfile.h}
-                  fill="rgba(34, 197, 94, 0.55)"
+                  fill="rgba(34, 197, 94, 0.45)"
                 />
               )
             })}
@@ -1018,8 +1111,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
           <path
             d={elevationProfile.line}
             fill="none"
-            stroke="#ef4444"
-            strokeWidth="1.9"
+            stroke="rgba(255, 255, 255, 0.92)"
+            strokeWidth="1.6"
             vectorEffect="non-scaling-stroke"
           />
 
@@ -1108,6 +1201,11 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
                 >
                   {hoveredProfileInfo.altM} m
                   {hoveredProfileInfo.distKm !== null ? ` · ${hoveredProfileInfo.distKm} km` : ''}
+                  {' · '}
+                  <span style={{ color: climbProGradeColor(hoveredProfileInfo.gradePct) }}>
+                    {hoveredProfileInfo.gradePct >= 0 ? '+' : ''}
+                    {hoveredProfileInfo.gradePct.toFixed(1)}%
+                  </span>
                 </div>
               </>
             )}

@@ -75,6 +75,10 @@ async function main(): Promise<void> {
   const shortcuts = new ShortcutManager(
     {
       toggleMode: () => mode.toggle(),
+      toggleOverlay: () => {
+        if (overlayVisible) hideOverlay()
+        else showOverlay()
+      },
       markLap: () => hub.markLap(),
       openSettings
     },

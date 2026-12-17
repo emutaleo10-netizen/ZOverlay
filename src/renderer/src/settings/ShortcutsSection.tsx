@@ -5,7 +5,7 @@ import type { AppLanguage, ShortcutAction, ShortcutSettings } from '@shared/type
 import { useAppStore } from '@renderer/stores/appStore'
 import { Section } from './ui'
 
-const ACTIONS: readonly ShortcutAction[] = ['toggleMode', 'markLap', 'openSettings']
+const ACTIONS: readonly ShortcutAction[] = ['toggleMode', 'toggleOverlay', 'markLap', 'openSettings']
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'])
 

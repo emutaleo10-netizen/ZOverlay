@@ -224,7 +224,8 @@ export function decodePlayerStateProtobuf(buf: Buffer): ZwiftPlayerState | null 
 
   let altitudeM: number | undefined
   if (z !== undefined && Number.isFinite(z)) {
-    altitudeM = z > 5000 ? (z - 9000) / 200 : z / 100
+    // PlayerState field 26 (float z) は cm 単位で +9000 cm オフセットが乗るため (z - 9000) / 100 で実標高 (m) を算出
+    altitudeM = z > 5000 ? (z - 9000) / 100 : z / 100
   }
 
   const reverse = flags1 ? !(flags1 & 0b100) : undefined
@@ -274,9 +275,9 @@ export function decodePlayerStateJson(raw: unknown): ZwiftPlayerState | null {
   const rawCad = num('cadenceUHz', num('_cadence', num('cadence', 0)))
   const cadenceRpm = rawCad > 1000 ? Math.round((rawCad * 60) / 1_000_000) : Math.round(rawCad)
 
-  const rawAlt = typeof r.altitude === 'number' ? r.altitude : typeof r.z === 'number' ? r.z : undefined
+  const rawAlt = typeof r.z === 'number' ? r.z : typeof r.altitude === 'number' ? r.altitude : undefined
   const altitudeM =
-    rawAlt !== undefined ? (rawAlt > 5000 ? (rawAlt - 9000) / 200 : rawAlt > 1000 ? rawAlt / 100 : rawAlt) : undefined
+    rawAlt !== undefined ? (rawAlt > 5000 ? (rawAlt - 9000) / 100 : rawAlt > 1000 ? rawAlt / 100 : rawAlt) : undefined
 
   return {
     id,

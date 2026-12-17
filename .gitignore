@@ -2,5 +2,6 @@ node_modules/
 out/
 dist/
 github-release/
+github-release-installer/
 *.log
 .DS_Store

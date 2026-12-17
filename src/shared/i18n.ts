@@ -283,6 +283,7 @@ const JA: AppStrings = {
     description: 'Zwift の操作中でも有効です。ボタンをクリックしてから新しいキーの組み合わせを押してください。',
     labels: {
       toggleMode: 'ロック / 編集モードの切替',
+      toggleOverlay: 'オーバーレイの表示 / 非表示',
       markLap: 'ラップを切る',
       openSettings: '設定画面を開く'
     },
@@ -329,7 +330,7 @@ const JA: AppStrings = {
     }
   },
   map: {
-    toggleHeading: '進行方向回転 (ヘディングアップ) 切替',
+    toggleHeading: '視点切替 (ノースアップ / 3D鳥瞰 / 2D進行方向)',
     recenter: '自車位置にセンター復帰',
     toggleFollow: '自車ズーム追従 / ワールド全体俯瞰切替',
     zoomIn: 'ズームイン',
@@ -472,6 +473,7 @@ const EN: AppStrings = {
     description: 'Works even while Zwift is focused. Click a button and press a new key combination.',
     labels: {
       toggleMode: 'Toggle Lock / Edit Mode',
+      toggleOverlay: 'Show / Hide Overlay',
       markLap: 'Mark Lap',
       openSettings: 'Open Settings'
     },
@@ -518,7 +520,7 @@ const EN: AppStrings = {
     }
   },
   map: {
-    toggleHeading: 'Toggle Heading-Up Rotation',
+    toggleHeading: 'Switch View (North-Up / 3D Chase / 2D Heading-Up)',
     recenter: 'Re-center on Rider',
     toggleFollow: 'Toggle Follow Rider / Full World View',
     zoomIn: 'Zoom In',

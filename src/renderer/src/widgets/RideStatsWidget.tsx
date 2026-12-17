@@ -107,6 +107,28 @@ export function RideStatsWidget({ config, metrics, settings }: WidgetProps): Rea
       key: 'lapAvgPower',
       defaultLabel: 'Lap Avg',
       ...fmtW(metrics?.currentLap.avgPower)
+    },
+    lapNp: {
+      key: 'lapNp',
+      defaultLabel: 'Lap NP',
+      ...fmtW(metrics?.currentLap.normalizedPower)
+    },
+    lapAvgHr: {
+      key: 'lapAvgHr',
+      defaultLabel: 'Lap HR',
+      value: fmtInt(metrics?.currentLap.avgHeartRate),
+      unit: metrics?.currentLap.avgHeartRate != null ? 'bpm' : undefined
+    },
+    lapAvgCadence: {
+      key: 'lapAvgCadence',
+      defaultLabel: 'Lap Cad',
+      value: fmtInt(metrics?.currentLap.avgCadence),
+      unit: metrics?.currentLap.avgCadence != null ? 'rpm' : undefined
+    },
+    prevLapAvgPower: {
+      key: 'prevLapAvgPower',
+      defaultLabel: 'Prev Lap',
+      ...fmtW(metrics?.previousLap?.avgPower)
     }
   }
 

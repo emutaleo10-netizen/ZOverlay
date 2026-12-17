@@ -202,4 +202,24 @@ describe('MetricsEngine', () => {
     expect(sEnd.normalizedPower).toBeCloseTo(250, 1)
     expect(sEnd.tss).toBeCloseTo(100, 0)
   })
+
+  it('手動ラップごとにラップ NP・平均パワー・前回ラップが正しく分離集計される', () => {
+    const e = new MetricsEngine(() => athlete)
+    // Lap 1: 45秒間 200W
+    const tLap1 = feed(e, Array(46).fill(200))
+    const s1 = e.snapshot(tLap1)
+    expect(s1.currentLap.index).toBe(1)
+    expect(s1.currentLap.normalizedPower).toBeCloseTo(200, 1)
+
+    // 手動ラップ切替 → Lap 2: 45秒間 300W
+    e.markLap(tLap1)
+    const tLap2 = feed(e, Array(45).fill(300), tLap1 + 1000)
+    const s2 = e.snapshot(tLap2)
+    expect(s2.previousLap?.index).toBe(1)
+    expect(s2.previousLap?.avgPower).toBeCloseTo(200, 1)
+    expect(s2.previousLap?.normalizedPower).toBeCloseTo(200, 1)
+    expect(s2.currentLap.index).toBe(2)
+    expect(s2.currentLap.avgPower).toBeCloseTo(300, 1)
+    expect(s2.currentLap.normalizedPower).toBeCloseTo(300, 1)
+  })
 })

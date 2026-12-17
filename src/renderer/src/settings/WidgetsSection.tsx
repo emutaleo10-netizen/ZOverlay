@@ -41,7 +41,11 @@ const RIDE_STAT_LABELS: Record<RideStatKey, string> = {
   altitude: 'Altitude',
   rideTime: 'Ride Time',
   lapTime: 'Lap Time',
-  lapAvgPower: 'Lap Avg'
+  lapAvgPower: 'Lap Avg',
+  lapNp: 'Lap NP',
+  lapAvgHr: 'Lap HR',
+  lapAvgCadence: 'Lap Cad',
+  prevLapAvgPower: 'Prev Lap'
 }
 
 function Slider({

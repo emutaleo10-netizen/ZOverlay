@@ -2,7 +2,7 @@ import { globalShortcut } from 'electron'
 import type { ShortcutStatus } from '@shared/types/ipc'
 import type { ShortcutAction, ShortcutSettings } from '@shared/types/settings'
 
-const ACTIONS: ShortcutAction[] = ['toggleMode', 'markLap', 'openSettings']
+const ACTIONS: ShortcutAction[] = ['toggleMode', 'toggleOverlay', 'markLap', 'openSettings']
 
 /**
  * グローバルショートカットの登録・再登録。

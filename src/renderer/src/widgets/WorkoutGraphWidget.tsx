@@ -95,6 +95,38 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
       return { watts: w, y, topPct: (y / H) * 100 }
     })
 
+    // 右縦軸（心拍 bpm）の目盛り
+    const hrTicks = [100, 140, 180].map((bpm) => {
+      const y = toHrY(bpm)
+      return { bpm, y, topPct: (y / H) * 100 }
+    })
+
+    // 下横軸（経過時間）の目盛り（全長に応じて見やすい間隔を自動選択）
+    const totalMin = Math.max(1, Math.round(totalSec / 60))
+    const stepMin = totalMin <= 15 ? 5 : totalMin <= 45 ? 10 : totalMin <= 90 ? 15 : 30
+    const timeTicks: { sec: number; label: string; x: number; leftPct: number }[] = []
+    for (let m = 0; m * 60 <= totalSec; m += stepMin) {
+      const sec = m * 60
+      const x = toX(sec)
+      timeTicks.push({
+        sec,
+        label: `${m}m`,
+        x,
+        leftPct: (x / W) * 100
+      })
+    }
+    // 終端が直前目盛りから十分離れていれば終了時間も表示
+    const lastTickSec = timeTicks.length > 0 ? timeTicks[timeTicks.length - 1].sec : 0
+    if (totalSec - lastTickSec >= stepMin * 60 * 0.45) {
+      const x = toX(totalSec)
+      timeTicks.push({
+        sec: totalSec,
+        label: `${Math.round(totalSec / 60)}m`,
+        x,
+        leftPct: (x / W) * 100
+      })
+    }
+
     return {
       hasWorkout,
       blockShapes,
@@ -103,9 +135,15 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
       hrLine: hrPts.length >= 2 ? `M ${hrPts.join(' L ')}` : '',
       ftpY,
       curX,
-      gridTicks
+      gridTicks,
+      hrTicks,
+      timeTicks
     }
   }, [ftp, history, workout])
+
+  // 軸の数値フォントサイズ（設定画面の「文字サイズ」スライダー config.fontScale で自由に変更可能）
+  const axisFontPx = Math.round(Math.min(24, Math.max(10, 13 * config.fontScale)))
+  const axisColWidthPx = Math.round(Math.max(30, axisFontPx * 2.6))
 
   return (
     <WidgetShell config={config}>
@@ -129,18 +167,18 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
                 Target {graph.currentBlockInfo.targetW}W · {fmtDuration(graph.currentBlockInfo.remainMs)}
               </span>
             )}
-            <span className="font-semibold text-white/70">FTP {ftp}W</span>
+            <span className="font-semibold text-white/75">FTP {ftp}W</span>
           </div>
         </div>
 
-        {/* 縦軸ラベル（HTML層：アスペクト比で潰れない） + メイングラフ SVG */}
+        {/* 左縦軸(W) + メイングラフ SVG + 右縦軸(bpm)（HTML層でアスペクト比による文字潰れを防止） */}
         <div className="flex min-h-0 flex-1 items-stretch gap-1">
-          <div className="relative w-7 shrink-0 select-none">
+          <div className="relative shrink-0 select-none" style={{ width: `${axisColWidthPx}px` }}>
             {graph.gridTicks.map((t) => (
               <span
                 key={t.watts}
-                className="absolute right-0.5 -translate-y-1/2 text-[10px] leading-none font-semibold text-white/50 tabular-nums"
-                style={{ top: `${t.topPct.toFixed(2)}%` }}
+                className="absolute right-0.5 -translate-y-1/2 leading-none font-bold text-white/80 tabular-nums"
+                style={{ top: `${t.topPct.toFixed(2)}%`, fontSize: `${axisFontPx}px` }}
               >
                 {t.watts}
               </span>
@@ -149,7 +187,7 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
 
           <div className="relative min-h-0 flex-1">
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full">
-              {/* 横グリッド線 */}
+              {/* 横グリッド線（パワー） */}
               {graph.gridTicks.map((t) => (
                 <line
                   key={t.watts}
@@ -158,6 +196,20 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
                   x2={W - PAD_R}
                   y2={t.y}
                   stroke="rgba(255,255,255,0.14)"
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+
+              {/* 縦グリッド線（時間） */}
+              {graph.timeTicks.map((t) => (
+                <line
+                  key={t.sec}
+                  x1={t.x}
+                  y1={PAD_T}
+                  x2={t.x}
+                  y2={PAD_T + PLOT_H}
+                  stroke="rgba(255,255,255,0.09)"
                   strokeWidth="1"
                   vectorEffect="non-scaling-stroke"
                 />
@@ -205,6 +257,45 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
               )}
             </svg>
           </div>
+
+          {/* 右縦軸（心拍 bpm） */}
+          <div className="relative shrink-0 select-none" style={{ width: `${axisColWidthPx}px` }}>
+            {graph.hrTicks.map((t) => (
+              <span
+                key={t.bpm}
+                className="absolute left-0.5 -translate-y-1/2 leading-none font-bold text-rose-400/90 tabular-nums"
+                style={{ top: `${t.topPct.toFixed(2)}%`, fontSize: `${axisFontPx}px` }}
+              >
+                {t.bpm}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* 下横軸（経過時間） */}
+        <div
+          className="relative mt-0.5 shrink-0 select-none"
+          style={{
+            marginLeft: `${axisColWidthPx + 4}px`,
+            marginRight: `${axisColWidthPx + 4}px`,
+            height: `${Math.round(axisFontPx + 3)}px`
+          }}
+        >
+          {graph.timeTicks.map((t, idx) => {
+            const isFirst = idx === 0
+            const isLast = idx === graph.timeTicks.length - 1
+            return (
+              <span
+                key={t.sec}
+                className={`absolute top-0 leading-none font-semibold text-white/70 tabular-nums ${
+                  isFirst ? '' : isLast ? '-translate-x-full' : '-translate-x-1/2'
+                }`}
+                style={{ left: `${t.leftPct.toFixed(2)}%`, fontSize: `${Math.max(10, axisFontPx - 1)}px` }}
+              >
+                {t.label}
+              </span>
+            )
+          })}
         </div>
       </div>
     </WidgetShell>

@@ -140,6 +140,7 @@ export class ZwiftApiDataSource implements DataSource {
 
   private targetPlayerId = 0
   private latestGradePct = 0
+  private gradeAnchor: { distanceM: number; altitudeM: number } | null = null
   private routeName = ''
   private uTurnCount = 0
   private zwiftDir: string
@@ -185,6 +186,7 @@ export class ZwiftApiDataSource implements DataSource {
     this.targetPlayerId = this.opts.playerId > 0 ? this.opts.playerId : (detected.playerId ?? 0)
     // 同日の前回ライド情報を引き継がないよう、起動時はルート名・勾配・状態・トレイルをすべて初期化
     this.latestGradePct = 0
+    this.gradeAnchor = null
     this.routeName = ''
     this.uTurnCount = 0
     this.lastState = null
@@ -392,6 +394,7 @@ export class ZwiftApiDataSource implements DataSource {
         )
         this.rawTrail = []
         this.selfRoadCheckpoints = []
+        this.gradeAnchor = null
         if (isNewRide) {
           // Zwift アプリを閉じずに複数ライドした際、前回のコース名やワークアウトが残留しないよう即時クリア
           this.routeName = ''
@@ -420,17 +423,20 @@ export class ZwiftApiDataSource implements DataSource {
       }
     }
 
-    if (
-      this.lastState &&
-      state.altitudeM !== undefined &&
-      this.lastState.altitudeM !== undefined &&
-      state.distanceM > this.lastState.distanceM
-    ) {
-      const dDist = state.distanceM - this.lastState.distanceM
-      const dAlt = state.altitudeM - this.lastState.altitudeM
-      if (dDist >= 2 && dDist < 200) {
-        const calcGrade = Math.max(-20, Math.min(20, (dAlt / dDist) * 100))
-        this.latestGradePct = Math.round((this.latestGradePct * 0.6 + calcGrade * 0.4) * 10) / 10
+    if (state.altitudeM !== undefined) {
+      if (!this.gradeAnchor) {
+        this.gradeAnchor = { distanceM: state.distanceM, altitudeM: state.altitudeM }
+      } else {
+        const dDist = state.distanceM - this.gradeAnchor.distanceM
+        if (dDist >= 6 && dDist < 200) {
+          // 低速登坂時の高頻度 UDP パケットでも取りこぼさず正確に算出するため、6m 走行ごとに基準点から勾配を更新
+          const dAlt = state.altitudeM - this.gradeAnchor.altitudeM
+          const calcGrade = Math.max(-25, Math.min(25, (dAlt / dDist) * 100))
+          this.latestGradePct = Math.round((this.latestGradePct * 0.4 + calcGrade * 0.6) * 10) / 10
+          this.gradeAnchor = { distanceM: state.distanceM, altitudeM: state.altitudeM }
+        } else if (dDist < 0 || dDist >= 200) {
+          this.gradeAnchor = { distanceM: state.distanceM, altitudeM: state.altitudeM }
+        }
       }
     }
 

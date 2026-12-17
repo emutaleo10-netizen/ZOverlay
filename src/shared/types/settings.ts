@@ -43,6 +43,7 @@ export interface AthleteSettings {
 
 export interface ShortcutSettings {
   toggleMode: string
+  toggleOverlay: string
   markLap: string
   openSettings: string
 }
@@ -80,6 +81,10 @@ export type RideStatKey =
   | 'rideTime'
   | 'lapTime'
   | 'lapAvgPower'
+  | 'lapNp'
+  | 'lapAvgHr'
+  | 'lapAvgCadence'
+  | 'prevLapAvgPower'
 
 export interface OverlaySettings {
   /** UI の表示言語 ('ja' | 'en') */

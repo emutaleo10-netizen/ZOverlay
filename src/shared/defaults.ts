@@ -21,7 +21,11 @@ export const ALL_RIDE_STAT_KEYS: readonly RideStatKey[] = [
   'altitude',
   'rideTime',
   'lapTime',
-  'lapAvgPower'
+  'lapAvgPower',
+  'lapNp',
+  'lapAvgHr',
+  'lapAvgCadence',
+  'prevLapAvgPower'
 ]
 
 export const DEFAULT_RIDE_STATS_ITEMS: readonly RideStatKey[] = [
@@ -125,6 +129,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   shortcuts: {
     toggleMode: 'Ctrl+Alt+E',
+    toggleOverlay: 'Ctrl+Alt+H',
     markLap: 'Ctrl+Alt+L',
     openSettings: 'Ctrl+Alt+S'
   },

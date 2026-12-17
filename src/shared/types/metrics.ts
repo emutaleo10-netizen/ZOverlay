@@ -152,6 +152,7 @@ export interface LapState {
   index: number
   elapsedMs: number
   avgPower: number | null
+  normalizedPower: number | null
   avgHeartRate: number | null
   avgCadence: number | null
 }
